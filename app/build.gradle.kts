@@ -11,13 +11,25 @@ android {
         applicationId = "com.example.mediaplayer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    // Keystore ikut di repo, khusus pemakaian pribadi.
+    // Selama keystore ini sama, APK baru bisa menimpa (update) APK lama tanpa uninstall.
+    signingConfigs {
+        create("release") {
+            storeFile = file("release.keystore")
+            storePassword = "mediaplayer"
+            keyAlias = "mediaplayer"
+            keyPassword = "mediaplayer"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -42,11 +54,12 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
 
-    // Pemutar musik & video (60fps+ ikut frame rate asli video)
-    val media3 = "1.3.1"
+    // Pemutar musik & video
+    val media3 = "1.4.1"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-effect:$media3")

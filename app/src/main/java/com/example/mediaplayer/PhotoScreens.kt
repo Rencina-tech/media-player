@@ -7,7 +7,8 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +23,17 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -45,14 +52,20 @@ import coil.compose.AsyncImage
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PhotoGrid(photos: List<MediaEntry>, imageLoader: ImageLoader, onOpen: (Int) -> Unit) {
+fun PhotoGrid(
+    photos: List<MediaEntry>,
+    imageLoader: ImageLoader,
+    onOpen: (Int) -> Unit,
+    onInfo: (MediaEntry) -> Unit
+) {
     if (photos.isEmpty()) {
-        Text("Tidak ada foto ditemukan", modifier = Modifier.padding(16.dp))
+        EmptyState("Tidak ada foto ditemukan")
         return
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(110.dp),
+        columns = GridCells.Adaptive(112.dp),
         contentPadding = PaddingValues(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -65,8 +78,8 @@ fun PhotoGrid(photos: List<MediaEntry>, imageLoader: ImageLoader, onOpen: (Int) 
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .aspectRatio(1f)
-                    .background(Color.DarkGray)
-                    .clickable { onOpen(i) }
+                    .background(Palette.Raised)
+                    .combinedClickable(onClick = { onOpen(i) }, onLongClick = { onInfo(p) })
             )
         }
     }
@@ -94,10 +107,13 @@ fun PhotoViewer(items: List<MediaEntry>, startIndex: Int, onClose: () -> Unit) {
     val pager = rememberPagerState(initialPage = startIndex) { items.size }
     var enhance by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
     var contrast by remember { mutableFloatStateOf(1.1f) }
     var saturation by remember { mutableFloatStateOf(1.1f) }
 
-    BackHandler(onBack = onClose)
+    BackHandler {
+        if (panelOpen) panelOpen = false else onClose()
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
@@ -130,38 +146,54 @@ fun PhotoViewer(items: List<MediaEntry>, startIndex: Int, onClose: () -> Unit) {
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .background(Palette.Scrim)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onClose) { Text("← Kembali", color = Color.White) }
-            TextButton(onClick = { panelOpen = !panelOpen }) {
-                Text(if (enhance) "✨ Penjernih" else "Penjernih", color = Color.White)
+            IconButton(onClick = onClose) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Text(
+                "${pager.currentPage + 1} / ${items.size}",
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { showInfo = true }) {
+                Icon(Icons.Rounded.Info, contentDescription = "Info file", tint = Color.White)
+            }
+            IconButton(onClick = { panelOpen = !panelOpen }) {
+                Icon(Icons.Rounded.Tune, contentDescription = "Penjernih", tint = if (enhance) MaterialTheme.colorScheme.primary else Color.White)
             }
         }
 
         if (panelOpen) {
             Surface(
-                color = Color(0xCC000000),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(8.dp)
+                    .pointerInput(Unit) { detectTapGestures { } }
             ) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Aktif", color = Color.White)
+                        Text("Penjernih aktif", style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = enhance, onCheckedChange = { enhance = it })
                     }
-                    Text("Kontras", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.8f..1.5f)
-                    Text("Warna", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0.5f..1.8f)
+                    LabeledSlider("Kontras", "%.2f".format(contrast), contrast, 0.8f..1.5f) { contrast = it }
+                    LabeledSlider("Warna", "%.2f".format(saturation), saturation, 0.5f..1.8f) { saturation = it }
                 }
             }
         }
     }
+
+    if (showInfo) FileInfoDialog(items[pager.currentPage]) { showInfo = false }
 }
